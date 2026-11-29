@@ -118,10 +118,27 @@ class TestModArtifacts(unittest.TestCase):
         self.assertEqual(bytes(pe.data[pe.va_to_off(0x0059AD92) : pe.va_to_off(0x0059AD92) + 5]), bytes.fromhex("e829fcffff"))
         self.assertEqual(bytes(pe.data[pe.va_to_off(0x0059A676) : pe.va_to_off(0x0059A676) + 5]), bytes.fromhex("e8f5fcffff"))
         self.assertEqual(bytes(pe.data[pe.va_to_off(0x0059A7D3) : pe.va_to_off(0x0059A7D3) + 10]), bytes.fromhex("57ff1520325c0083c404"))
+        self.assertEqual(bytes(pe.data[pe.va_to_off(0x0059A835) : pe.va_to_off(0x0059A835) + 6]), bytes.fromhex("d9442428d906"))
+        self.assertEqual(bytes(pe.data[pe.va_to_off(0x0059A92A) : pe.va_to_off(0x0059A92A) + 6]), bytes.fromhex("d945f88945fc"))
+        self.assertEqual(struct.unpack_from("<I", pe.data, pe.va_to_off(0x0059AFB7))[0], 0x0059A880)
 
         with open(MOD_DLL, "rb") as f:
             dll_data = f.read()
-        for addr in (0x0059A260, 0x0059A370, 0x00599240, 0x0059A9C0, 0x05C8C0A8, 0x0059A676, 0x0059A7D3, 0x0059AC7B, 0x0059AD92):
+        for addr in (
+            0x0059A260,
+            0x0059A370,
+            0x00599240,
+            0x0059A9C0,
+            0x05C8C0A8,
+            0x0059A676,
+            0x0059A7D3,
+            0x0059A835,
+            0x0059A880,
+            0x0059A92A,
+            0x0059AFB7,
+            0x0059AC7B,
+            0x0059AD92,
+        ):
             self.assertIn(struct.pack("<I", addr), dll_data)
 
     @unittest.skipUnless(

@@ -102,6 +102,10 @@ namespace addr {
     constexpr uintptr_t AUDIO_VOICE_BUS     = 0x05C8C0A8;
     constexpr uintptr_t AUDIO_MIX_DECODE_CALL = 0x0059A676;
     constexpr uintptr_t AUDIO_FREE_CHAN_HOOK  = 0x0059A7D3;
+    constexpr uintptr_t AUDIO_BUS_ACCUM_HOOK  = 0x0059A835;
+    constexpr uintptr_t AUDIO_SDL_CALLBACK    = 0x0059A880;
+    constexpr uintptr_t AUDIO_MOVIE_ACCUM_HOOK = 0x0059A92A;
+    constexpr uintptr_t AUDIO_SDL_CB_PTR_IMM  = 0x0059AFB7;
     constexpr uintptr_t VOICE_OPEN_CHAN_CALL_1 = 0x0059AC7B;
     constexpr uintptr_t VOICE_OPEN_CHAN_CALL_2 = 0x0059AD92;
     constexpr uintptr_t IAT_CRT_FREE        = 0x005C3220;

@@ -11,11 +11,17 @@ namespace {
 
 constexpr size_t kMaxTrackedVoiceChannels = 32;
 constexpr float kSilenceGateAmp           = 0.008f;  // ~ -42 dBFS
-constexpr float kTargetVoiceRmsCombat     = 0.30f;   // Match loud battle shouts (~0.30 raw RMS) over SFX
-constexpr float kTargetVoiceRmsEvent      = 0.20f;   // Event/NPC dialogue lines ("ev", NPC)
-constexpr float kMaxVoiceGain             = 8.0f;    // Up to +18 dB upward boost for quiet lines
-constexpr float kSoftLimitKnee            = 0.80f;
-constexpr float kSoftLimitHeadroom        = 0.18f;   // Asymptote at 0.98
+constexpr float kTargetVoiceRmsCombat     = 0.16f;   // Balanced combat/exploration voice RMS (leaves headroom for overlapping voices)
+constexpr float kTargetVoiceRmsEvent      = 0.16f;   // Event/NPC dialogue lines ("ev", NPC)
+constexpr float kPeakCeiling              = 0.85f;   // Strict peak headroom cap (~ -1.4 dBFS) to prevent clipping
+constexpr float kMinVoiceGain             = 0.25f;   // Allow up to -12 dB attenuation for over-hot/clipping lines
+constexpr float kMaxVoiceGain             = 6.0f;    // Up to ~ +15.6 dB upward boost for quiet lines
+constexpr float kSoftLimitKnee            = 0.92f;
+constexpr float kSoftLimitHeadroom        = 0.06f;   // Asymptote at 0.98
+constexpr size_t kMaxMixSamples           = 16384;   // Stereo int16 samples per SDL audio callback (typical 4096)
+constexpr float kMasterPcmMax             = 32767.0f;
+constexpr float kMasterSoftKnee           = kMasterPcmMax * 0.85f;
+constexpr float kMasterSoftHeadroom       = kMasterPcmMax - kMasterSoftKnee;
 
 struct VoiceGainSlot {
     uintptr_t chan;
@@ -27,6 +33,10 @@ static CRITICAL_SECTION g_voiceLock{};
 static bool g_voiceLockInit = false;
 static VoiceGainSlot g_voiceSlots[kMaxTrackedVoiceChannels]{};
 static uint32_t g_voiceLogCount = 0;
+
+static float g_cbAccum[kMaxMixSamples]{};
+static int16_t* g_cbStream = nullptr;
+static size_t g_cbSamples = 0;
 
 void append_uint(char* buf, size_t& pos, size_t cap, uint32_t val) {
     char tmp[16];
@@ -213,7 +223,7 @@ void vorbis_close_and_free(uintptr_t vorbis) {
     }
 }
 
-float measure_upward_voice_gain(const void* buf, uint32_t size, int32_t voice_id, float target_rms) {
+float measure_voice_gain(const void* buf, uint32_t size, int32_t voice_id, float target_rms) {
     if (!buf || size == 0) {
         log_voice_measurement(voice_id, size, -1, 0, 0, 0.0f, 0.0f, 1.0f);
         return 1.0f;
@@ -283,11 +293,18 @@ float measure_upward_voice_gain(const void* buf, uint32_t size, int32_t voice_id
         return 1.0f;
     }
 
+    const float peak_cap_gain = kPeakCeiling / final_peak;
     float gain = target_rms / static_cast<float>(rms);
-    if (!(gain > 1.02f)) {
-        gain = 1.0f;
-    } else if (gain > kMaxVoiceGain) {
+    if (gain > peak_cap_gain) {
+        gain = peak_cap_gain;
+    }
+    if (gain > kMaxVoiceGain) {
         gain = kMaxVoiceGain;
+    } else if (gain < kMinVoiceGain) {
+        gain = kMinVoiceGain;
+    }
+    if (gain >= 0.98f && gain <= 1.02f) {
+        gain = 1.0f;
     }
     log_voice_measurement(voice_id, size, channels, total_frames, active_frames,
                           static_cast<float>(rms), final_peak, gain);
@@ -302,12 +319,51 @@ float soft_limit(float x) {
     return (x < 0.0f) ? -limited : limited;
 }
 
+int16_t clamp_pcm16(long v) {
+    if (v > 32767L) return 32767;
+    if (v < -32768L) return -32768;
+    return static_cast<int16_t>(v);
+}
+
+int16_t soft_limit_pcm16(float x) {
+    const float ax = std::fabs(x);
+    float y = x;
+    if (ax > kMasterSoftKnee) {
+        const float over = ax - kMasterSoftKnee;
+        const float limited = kMasterSoftKnee + kMasterSoftHeadroom * (over / (kMasterSoftHeadroom + over));
+        y = (x < 0.0f) ? -limited : limited;
+    }
+    return clamp_pcm16(std::lrintf(y));
+}
+
+void __cdecl audio_callback_hook(void* userdata, uint8_t* stream, int len) {
+    const size_t num_samples = (len > 0) ? static_cast<size_t>(len / 2) : 0;
+    const size_t clamped = (num_samples <= kMaxMixSamples) ? num_samples : kMaxMixSamples;
+
+    g_cbStream = reinterpret_cast<int16_t*>(stream);
+    g_cbSamples = clamped;
+    for (size_t i = 0; i < clamped; ++i) {
+        g_cbAccum[i] = 0.0f;
+    }
+
+    using AudioCbFn = void(__cdecl*)(void*, uint8_t*, int);
+    reinterpret_cast<AudioCbFn>(game::addr::AUDIO_SDL_CALLBACK)(userdata, stream, len);
+
+    auto* out = reinterpret_cast<int16_t*>(stream);
+    for (size_t i = 0; i < clamped; ++i) {
+        out[i] = soft_limit_pcm16(g_cbAccum[i]);
+    }
+
+    g_cbStream = nullptr;
+    g_cbSamples = 0;
+}
+
 }  // namespace
 
 extern "C" void __stdcall register_voice_channel_cpp(uintptr_t chan, const void* buf, uint32_t size, int32_t voice_id) {
     const float target_rms = (voice_id >= 0 && voice_id <= 0x4C) ? kTargetVoiceRmsCombat : kTargetVoiceRmsEvent;
-    const float gain = measure_upward_voice_gain(buf, size, voice_id, target_rms);
-    if (gain > 1.0f) {
+    const float gain = measure_voice_gain(buf, size, voice_id, target_rms);
+    if (std::fabs(gain - 1.0f) > 0.001f) {
         set_channel_gain(chan, gain);
     } else {
         clear_channel_gain(chan);
@@ -318,7 +374,7 @@ extern "C" void __stdcall apply_voice_gain_cpp(uintptr_t chan, int32_t frames) {
     if (!chan || frames <= 0) return;
     bool first_mix = false;
     const float gain = get_channel_gain(chan, &first_mix);
-    if (gain <= 1.0f) return;
+    if (std::fabs(gain - 1.0f) <= 0.001f) return;
 
     const uintptr_t vorbis = *reinterpret_cast<const uintptr_t*>(chan + 0x808);
     const int32_t channels = vorbis ? *reinterpret_cast<const int32_t*>(vorbis + 4) : 2;
@@ -346,6 +402,21 @@ extern "C" void __stdcall apply_voice_gain_cpp(uintptr_t chan, int32_t frames) {
             samples[i] = soft_limit(samples[i] * gain);
         }
     }
+}
+
+extern "C" int16_t* __stdcall mix_bus_accum_cpp(int16_t* dst, const float* src, int32_t frames, float scale) {
+    if (frames <= 0) return dst;
+    if (g_cbStream && dst >= g_cbStream && dst + frames * 2 <= g_cbStream + g_cbSamples) {
+        const size_t base = static_cast<size_t>(dst - g_cbStream);
+        for (int32_t i = 0; i < frames * 2; ++i) {
+            g_cbAccum[base + static_cast<size_t>(i)] += src[i] * scale;
+        }
+    } else {
+        for (int32_t i = 0; i < frames * 2; ++i) {
+            dst[i] = clamp_pcm16(std::lrintf(static_cast<float>(dst[i]) + src[i] * scale));
+        }
+    }
+    return dst + frames * 2;
 }
 
 extern "C" void __stdcall unregister_and_free_channel_cpp(void* chan) {
@@ -430,6 +501,35 @@ __attribute__((naked)) static void stub_free_channel() {
     );
 }
 
+__attribute__((naked)) static void stub_bus_accum_mix() {
+    asm volatile(
+        "mov 0x28(%esp), %eax\n\t"
+        "push %eax\n\t"
+        "push %ebx\n\t"
+        "push %esi\n\t"
+        "push %edi\n\t"
+        "call _mix_bus_accum_cpp@16\n\t"
+        "mov %eax, %edi\n\t"
+        "xor %ebx, %ebx\n\t"
+        "mov $0x0059A85E, %eax\n\t"
+        "jmp *%eax\n\t"
+    );
+}
+
+__attribute__((naked)) static void stub_movie_accum_mix() {
+    asm volatile(
+        "pushl -0x8(%ebp)\n\t"
+        "push %eax\n\t"
+        "push %edi\n\t"
+        "push %esi\n\t"
+        "call _mix_bus_accum_cpp@16\n\t"
+        "mov %eax, %esi\n\t"
+        "mov 0x10(%ebp), %eax\n\t"
+        "mov $0x0059A95A, %edx\n\t"
+        "jmp *%edx\n\t"
+    );
+}
+
 void init_audio() {
     InitializeCriticalSection(&g_voiceLock);
     g_voiceLockInit = true;
@@ -438,6 +538,9 @@ void init_audio() {
     hook::detour_call(game::addr::VOICE_OPEN_CHAN_CALL_2, reinterpret_cast<void*>(&stub_open_npc_voice_channel));
     hook::detour_call(game::addr::AUDIO_MIX_DECODE_CALL, reinterpret_cast<void*>(&stub_mix_decode_samples));
     hook::detour_call(game::addr::AUDIO_FREE_CHAN_HOOK, reinterpret_cast<void*>(&stub_free_channel), 5);
+    hook::detour_jmp(game::addr::AUDIO_BUS_ACCUM_HOOK, reinterpret_cast<void*>(&stub_bus_accum_mix), 1);
+    hook::detour_jmp(game::addr::AUDIO_MOVIE_ACCUM_HOOK, reinterpret_cast<void*>(&stub_movie_accum_mix), 1);
+    hook::write_u32(game::addr::AUDIO_SDL_CB_PTR_IMM, reinterpret_cast<uint32_t>(&audio_callback_hook));
 }
 
 }  // namespace subsystems

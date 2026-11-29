@@ -19,7 +19,7 @@ All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully func
 - **Aspect-Fill 2D Artwork & Bicubic Scaling** — Smoothly scales 2D backgrounds, NPC bustups, and loading screens to fill 16:10 displays without stretching.
 - **Confirm Button Swap & Menu Alignment** — Adds a **Confirm Button** option (`Western` / `Japanese`) in Settings that updates both Sony/Xbox gamepad mappings and keeps shifted menu labels, hitboxes, and cursor arrows aligned.
 - **Live Borderless Toggle & Config Persistence** — Switching Borderless takes effect immediately on the game window (and reverts cleanly on Cancel), while mod settings (`FPS` and `Confirm Button`) persist in `LoLS_mod.cfg` in the game save directory.
-- **Battle & Event Voice Normalization** — Dynamically boosts quiet combat shouts and dialogue lines via Vorbis channel RMS metering and a soft limiter without clipping loud audio.
+- **Battle & Event Voice Normalization** — Dynamically balances both quiet and overly hot combat shouts and dialogue lines via Vorbis channel RMS metering with peak headroom protection, plus a master 32-bit float soft-limiter to prevent audio mixer wrap-around clipping.
 
 ---
 

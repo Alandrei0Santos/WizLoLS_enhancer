@@ -217,7 +217,8 @@ Implemented in `mod/src/subsystems/renderer.cpp`:
 Implemented in `mod/src/subsystems/audio.cpp`:
 
 * **Per-Channel Tracking:** Hooks voice channel open sites (`0x0059AC7B` for combat/character lines, `0x0059AD92` for event/NPC dialogue), Vorbis decode/mix (`0x0059A676`), and channel cleanup (`0x0059A7D3`, freeing up to 32 tracked slots under a `CRITICAL_SECTION`).
-* **Upward RMS Normalization + Soft Limiter:** Boosts quiet voice channels toward target RMS levels (`0.30` for combat shouts, `0.20` for event/NPC lines; silence gate `0.008`, max upward gain `8.0x`) followed by soft limiting above `0.80` (`0.18` headroom, asymptote `0.98`) to prevent clipping.
+* **Bidirectional Peak-Safe RMS Normalization:** Normalizes both quiet and overly hot voice channels toward a balanced target RMS (`0.16`, silence gate `0.008`, gain range `0.25x..6.0x`), strictly capped by peak headroom (`0.85 / peak`, ~`-1.4 dBFS`) with a safety limiter above `0.92` (`0.06` headroom, asymptote `0.98`).
+* **Anti-Overflow Master Float Mixer:** Replaces the game's unclamped 16-bit PCM wrap-around additions (`add %ax, (%edi)` at `0x0059A842`/`0x0059A93B`) inside the SDL audio callback (`0x0059A880`, hooked via `0x0059AFB7`, `0x0059A835`, and `0x0059A92A`) with a 32-bit float accumulation buffer and master soft-limiter (`0.85 * 32767` knee, clamped to `[-32768, 32767]`), preventing integer wrap-around crackling when BGM, wall-hit SFX, and overlapping voices sum past `32767`.
 
 ---
 
