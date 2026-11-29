@@ -135,6 +135,6 @@
 
 `LoLS_win32.exe`（Steam版 / App ID `948640`）の解析に基づいています。  
 開発：株式会社アクワイア（ACQUIRE Corp.） / 販売：XSEED Games / Marvelous USA, Inc.  
-「Wizardry」は GMOインターネット株式会社の登録商標です。
+「Wizardry」は株式会社ドリコムの登録商標です。
 
 本リポジトリに含まれる Mod のソースコード・インストーラー・各種ツールは [MIT License](LICENSE) のもとで公開されています。ゲーム本体のバイナリおよびアセットの権利は各権利者に帰属します。

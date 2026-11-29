@@ -135,6 +135,6 @@ Pick your platform below:
 
 Reverse engineered from `LoLS_win32.exe` (Steam build, App ID `948640`).  
 Developed by ACQUIRE Corp. Published by XSEED Games / Marvelous USA, Inc.  
-"Wizardry" is a trademark of GMO Internet, Inc.
+"Wizardry" is a trademark of Drecom Co., Ltd.
 
 This repository's mod source code, installer, and tools are licensed under the [MIT License](LICENSE). Original game binaries and assets remain the property of their respective copyright holders.
