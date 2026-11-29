@@ -26,7 +26,8 @@ jobs:
       - name: Cross-compile LoLS_mod.dll
         run: |
           cmake -S mod -B mod/build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=mod/toolchain-mingw32.cmake
+            -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/mod/toolchain-mingw32.cmake" \
+            -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja
           cmake --build mod/build
 
       - name: Build Linux AppImage
