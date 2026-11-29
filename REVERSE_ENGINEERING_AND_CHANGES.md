@@ -11,7 +11,7 @@ This document provides a comprehensive technical record of all discoveries, disa
 | **Framerate Cap** | Locked at 30 FPS | Spin-wait loop comparing `QueryPerformanceCounter` delta against `1.0 / 30.0` at `0x4d61f1`. Simulation tick already designed for 60 Hz (`1.0 / 60.0` at `0x4d621f`). | Changed double constant at file offset `0x1FA3D8` from `0.03333333333333333` to `0.016666666666666666` (60 FPS), or NOP `jnp` at `0x0D55FC` for uncapped. |
 | **Archive Encryption (`labyrinth.dat`)** | 729 MB proprietary `.dat` archive holding all 2,436 assets | FNV-1a 32-bit hash lookup table at end of file (TOC count XORed with `0x640EDC05`). Data encrypted with rolling 32-bit XOR cipher seeded by `hash ^ 0x215A4957` ("WIZ!"). | Implemented standalone Python unpacker (`extract_dat.py`) extracting native Ogg Vorbis, TGA (32-bit RGBA), DDS, and 3D `.box` models. |
 | **Resolution Dropdown** | Hardcoded to 4 options: 720p, 768p, 900p, 1080p | Table at `0x609AA0` (file offset `0x208CB0`) checked by options menu loop ending at `-1` sentinel. | Relocated table to `.data` zero cave (`0x6B6700`), repointed all 14 pointer references, and injected `1280x800` & `1920x1200` without removing any original options. |
-| **Aspect Ratio Scaling** | Hardcoded 16:9 base ($1280 \times 720$) | Aspect ratio calculated at `0x59D000` as $\min(W / 1280.0, H / 720.0)$. Global base height constant at `0x5FAC90` and 3D camera aspect at `0x5FAEF0`. | Injected dynamic assembly code cave at `0x5C2FA0` hooked at `0x59D014`. Dynamically reads selected height: 16:9 resolutions get 720p/1.7647; 16:10 resolutions get 800p/1.6. |
+| **Aspect Ratio Scaling** | Hardcoded 16:9 base (`1280×720`) | Aspect ratio calculated at `0x59D000` as `min(W / 1280.0, H / 720.0)`. Global base height constant at `0x5FAC90` and 3D camera aspect at `0x5FAEF0`. | Injected dynamic assembly code cave at `0x5C2FA0` hooked at `0x59D014`. Dynamically reads selected height: 16:9 resolutions get 720p/1.7647; 16:10 resolutions get 800p/1.6. |
 | **Settings Storage** | `SaveData/<SteamID3>/settings.dat` | 328-byte binary file storing Width (offset `0x0C`), Height (offset `0x10`), Fullscreen (offset `0x09`), Borderless (offset `0x0A`). | `LoLS_mod.dll` preserves native 16:10 resolution, applies Borderless live via `SDL_SetWindowBordered`, and persists mod options in `LoLS_mod.cfg` (`'WLMC'`). |
 | **Runtime Enhancement Mod (`LoLS_mod.dll`)** | Original PE import table with ASLR enabled (`LoLS_win32.exe`) | Fixed 32-bit x86 virtual addresses cannot be hooked cleanly with ASLR enabled, and static caves limit higher-level C++ features. | Cleared `IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE`, added `.mod` section at RVA `0x05A48000` importing `mod_init`, and split hooks across C++ subsystems (`resolution`, `framerate`, `renderer`, `audio`). |
 | **2D Aspect-Fill & Bustup Scaling** | Stretch/letterbox quad drawing (`0x55F580`, `0x524BF0`, `0x54B0E8`, `0x560581`) | 2D backgrounds, loading screens, and portraits assume 16:9 UV/quad geometry on 16:10 panels. | Hooked sprite/loading/bustup draw calls and command `0x1293` quad submission with aspect-fill scaling and an optional bicubic GLSL pass (`sharpness = 0.24`). |
@@ -61,15 +61,15 @@ Directly following the wait loop, the simulation tick step delta is calculated:
 ```
 
 ### 2.2 Finding & Mechanics
-* At `30 FPS`, elapsed time per frame is $\approx 0.03333\text{s}$. Dividing by `0.016666s` yields `2 ticks` per render frame.
-* At `60 FPS`, elapsed time per frame is $\approx 0.01666\text{s}$. Dividing by `0.016666s` yields `1 tick` per render frame.
+* At `30 FPS`, elapsed time per frame is `~0.03333s`. Dividing by `0.016666s` yields `2 ticks` per render frame.
+* At `60 FPS`, elapsed time per frame is `~0.01666s`. Dividing by `0.016666s` yields `1 tick` per render frame.
 * **Conclusion:** The engine's physics, dungeon turn movement, and combat logic run on an internal 60 Hz tick accumulator. Changing the wait limit from 30 FPS to 60 FPS does **not** double game speed.
 
 ### 2.3 Exact Hex Modifications
 * **Target Address:** VA `0x5FAFD8`, File Offset `0x1FA3D8` in `LoLS_win32.exe`.
 * **Original Double (30 FPS):** `11 11 11 11 11 11 A1 3F` (`0.03333333333333333`)
 * **Patched Double (60 FPS):** `11 11 11 11 11 11 91 3F` (`0.016666666666666666`)
-* **Single Byte Change:** File offset `0x1FA3DE`: `0xA1` $\to$ `0x91`.
+* **Single Byte Change:** File offset `0x1FA3DE`: `0xA1` → `0x91`.
 * **Optional Uncapped Mode:** File offset `0x0D55FC` (VA `0x4D61FC`): change `7B D2` (`jnp 0x4d61d0`) to `90 90` (`nop; nop`).
 
 ---
@@ -81,13 +81,13 @@ The game stores all 2,436 assets inside a single 729 MB archive (`labyrinth.dat`
 ### 3.1 Table of Contents Structure
 1. Seek to `SEEK_END - 4`. Read 4 bytes as unsigned 32-bit int: `raw_count`.
 2. Compute actual entry count:
-   $$\text{file\_count} = \text{raw\_count} \oplus \text{0x640EDC05}$$
-3. Table size is $\text{file\_count} \times 12\text{ bytes}$.
+   `file_count = raw_count ^ 0x640EDC05`
+3. Table size is `file_count * 12` bytes.
 4. Seek to `SEEK_END - 4 - table_size`. Read entries:
    * Each entry is 12 bytes: `(enc_hash, enc_offset, enc_size)`.
-   * $\text{hash} = \text{enc\_hash}$
-   * $\text{file\_offset} = \text{enc\_offset} \oplus ((\text{hash} \times 3) \pmod{2^{32}})$
-   * $\text{file\_size} = \text{enc\_size} \oplus ((\text{hash} \times 7) \pmod{2^{32}})$
+   * `hash = enc_hash`
+   * `file_offset = enc_offset ^ ((hash * 3) & 0xFFFFFFFF)`
+   * `file_size = enc_size ^ ((hash * 7) & 0xFFFFFFFF)`
 
 ### 3.2 Filename Hashing Algorithm
 Filenames are hashed using 32-bit **FNV-1a** over lowercase strings with `/` normalized separators:
@@ -120,8 +120,8 @@ def decrypt_file(data: bytearray, hash_val: int) -> bytes:
 ### 4.1 Root Cause of Initial 16:10 Glitch
 In early testing, setting base vertical resolution directly to `800.0` at `0x5FAC90` created unintended side effects:
 1. When any 16:9 resolution (1080p, 720p) was selected, the game divided height by `800.0`:
-   $$\text{scale} = \min\left(\frac{1280}{1280}, \frac{720}{800}\right) = 0.9$$
-   This downscaled the entire game to 90% ($1152 \times 720$), creating a 64px black bar on the left, an 80px bar on the bottom, and blurry non-integer font rendering.
+   `scale = min(1280 / 1280, 720 / 800) = 0.9`
+   This downscaled the entire game to 90% (`1152×720`), creating a 64px black bar on the left, an 80px bar on the bottom, and blurry non-integer font rendering.
 2. In-game menu lacked `1280x800` in its hardcoded dropdown table (`0x208CB0`), forcing it to clamp to `1280x720`.
 
 ### 4.2 Relocating and Expanding the Resolution Table
