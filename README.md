@@ -23,6 +23,16 @@ All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully func
 
 ---
 
+## In-Game Examples
+
+| Settings (EN — `1280×800`, `60 FPS`, Japanese Confirm) | 設定 (JA — `7680×4320` 8K, `60 FPS`, 日本式決定) |
+| :---: | :---: |
+| ![In-Game Settings English 1280x800](docs/images/settings-en-1280x800.jpg) | ![In-Game Settings Japanese 8K](docs/images/settings-ja-8k.jpg) |
+| **Aspect-Fill 16:10 Artwork & NPC Bustup** | **Centered 16:10 HUD & Party Frames** |
+| ![Aspect-Fill 16:10 NPC Scene](docs/images/ingame-aspect-fill-npc.jpg) | ![16:10 HUD and Party Portraits](docs/images/ingame-16-10-hud.jpg) |
+
+---
+
 ## Install Instructions
 
 No coding tools, Python setup, or manual file copying are needed. The installer automatically detects your Steam game folder and creates a safe backup (`LoLS_win32.exe.bak`) before making any changes.

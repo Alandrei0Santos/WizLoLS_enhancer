@@ -23,6 +23,16 @@
 
 ---
 
+## ゲーム内スクリーンショット
+
+| 設定 (日本語 — `7680×4320` 8K, `60 FPS`, 日本式決定) | Settings (英語 — `1280×800`, `60 FPS`, Japanese Confirm) |
+| :---: | :---: |
+| ![ゲーム内設定 日本語 8K](docs/images/settings-ja-8k.jpg) | ![ゲーム内設定 英語 1280x800](docs/images/settings-en-1280x800.jpg) |
+| **16:10 比率維持拡大（背景＆NPC立ち絵）** | **16:10 中央配置HUD＆パーティー枠** |
+| ![16:10 NPCシーン比率維持拡大](docs/images/ingame-aspect-fill-npc.jpg) | ![16:10 HUDおよびパーティー画面](docs/images/ingame-16-10-hud.jpg) |
+
+---
+
 ## インストール手順
 
 プログラミングの知識やPythonの導入、手動でのファイルコピーは一切不要です。インストーラーがSteamのゲームフォルダを自動で検出し、変更前に安全なバックアップ（`LoLS_win32.exe.bak`）を自動作成します。
