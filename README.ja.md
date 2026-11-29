@@ -6,6 +6,10 @@
 
 既存のオリジナル解像度（フルスクリーン、720p、768p、900p、1080p）もすべて歪みなくそのまま動作します。
 
+| 日本語 UI | English UI |
+| :---: | :---: |
+| ![Wizardry 囚われし魂の迷宮 拡張Modインストーラー（日本語）](docs/images/installer-ja.png) | ![Wizardry 囚われし魂の迷宮 拡張Modインストーラー（英語）](docs/images/installer-en.png) |
+
 ---
 
 ## 主な機能

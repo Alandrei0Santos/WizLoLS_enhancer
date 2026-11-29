@@ -6,6 +6,10 @@ Unlocks **60 / 120 / Uncapped FPS** with an in-game Settings toggle, adds native
 
 All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully functional and undistorted.
 
+| English UI | 日本語 UI |
+| :---: | :---: |
+| ![Wizardry LoLS Enhancement Mod Installer (English)](docs/images/installer-en.png) | ![Wizardry LoLS Enhancement Mod Installer (Japanese)](docs/images/installer-ja.png) |
+
 ---
 
 ## Features
