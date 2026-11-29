@@ -1,0 +1,109 @@
+name: Build & Release
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    name: Build Mod DLL & Linux AppImage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build & GTK test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build mingw-w64 \
+            desktop-file-utils squashfs-tools curl \
+            python3-gi gir1.2-gtk-3.0 python3-cairo python3-tk xvfb
+
+      - name: Cross-compile LoLS_mod.dll
+        run: |
+          cmake -S mod -B mod/build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=mod/toolchain-mingw32.cmake
+          cmake --build mod/build
+
+      - name: Build Linux AppImage
+        run: ./installer/packaging/build_appimage.sh
+
+      - name: Run unit tests (GTK 3 + Tk + core)
+        run: xvfb-run -a python3 -m unittest discover -s tests -v
+
+      - name: Upload compiled DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-dll
+          path: mod/build/LoLS_mod.dll
+
+      - name: Upload Linux AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: WizLoLS-Installer-x86_64.AppImage
+
+  build-windows:
+    name: Test & Build Windows EXE
+    needs: build-linux
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download compiled LoLS_mod.dll
+        uses: actions/download-artifact@v4
+        with:
+          name: mod-dll
+          path: mod/build
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller & Pillow
+        run: python -m pip install --upgrade pip pyinstaller pillow
+
+      - name: Run Windows unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Package WizLoLS-Installer-win64.exe
+        run: python installer/packaging/build_windows.py
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: WizLoLS-Installer-win64.exe
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux AppImage
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-appimage
+          path: release-artifacts
+
+      - name: Download Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: release-artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-artifacts/WizLoLS-Installer-x86_64.AppImage
+            release-artifacts/WizLoLS-Installer-win64.exe

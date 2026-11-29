@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.bak
+*.exe
+*.cfg
+*.log
+*.AppImage.tmp
+*.spec
+build/
+dist/
+squashfs-root/
+mod/build/CMakeFiles/
+mod/build/CMakeCache.txt
+mod/build/cmake_install.cmake
+mod/build/build.ninja
+mod/build/.ninja_*

@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a crash, visual glitch, audio issue, or installer problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in what you can below (English or Japanese is fine).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Steam Deck (SteamOS)
+        - Windows
+        - Desktop Linux
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mod / Installer Version
+      placeholder: e.g. v1.0.0 or commit hash
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and how to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: In-game Settings (if applicable)
+      description: Resolution, FPS setting, Borderless on/off, Confirm Button (Western/Japanese).
+      placeholder: "1280x800, 60 FPS, Fullscreen, Western"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Installer Log / Error Output (optional)
+      description: If this happened during installation, paste the log from the installer's "Export Log" button.
+      render: text
