@@ -25,7 +25,7 @@ All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully func
 
 ## In-Game Examples
 
-| Settings (EN — `1280×800`, `60 FPS`, Japanese Confirm) | 設定 (JA — `7680×4320` 8K, `60 FPS`, 日本式決定) |
+| Settings (EN — `1280×800`, `60 FPS`, Japanese Confirm) | Settings (JA — `7680×4320` 8K, `60 FPS`, Japanese Confirm) |
 | :---: | :---: |
 | ![In-Game Settings English 1280x800](docs/images/settings-en-1280x800.jpg) | ![In-Game Settings Japanese 8K](docs/images/settings-ja-8k.jpg) |
 | **Aspect-Fill 16:10 Artwork & NPC Bustup** | **Centered 16:10 HUD & Party Frames** |
