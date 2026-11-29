@@ -74,7 +74,7 @@ class TestInstallerUICore(unittest.TestCase):
             script = f.read()
             self.assertIn("installer/assets", script)
             self.assertIn("app_icon.png", script)
-        if os.path.isfile(APPIMAGE):
+        if sys.platform.startswith("linux") and os.path.isfile(APPIMAGE):
             env = dict(os.environ)
             env.setdefault("APPIMAGE_EXTRACT_AND_RUN", "1")
             res = subprocess.run([APPIMAGE, "--check"], env=env, capture_output=True, text=True, check=True)
@@ -217,15 +217,16 @@ class TestInstallerCrossPlatform(unittest.TestCase):
         self.assertIn("border-radius: 99px", scaled_css)
 
     def test_parse_steam_library_folders_vdf(self) -> None:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8") as f:
-            f.write(
-                '"libraryfolders"\n{\n  "0"\n  {\n'
-                '    "path" "C:\\\\Program Files (x86)\\\\Steam"\n'
-                '  }\n  "1"\n  {\n    "path" "D:\\\\SteamLibrary"\n  }\n}\n'
-            )
-            f.flush()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vdf_path = os.path.join(tmpdir, "libraryfolders.vdf")
+            with open(vdf_path, "w", encoding="utf-8") as f:
+                f.write(
+                    '"libraryfolders"\n{\n  "0"\n  {\n'
+                    '    "path" "C:\\\\Program Files (x86)\\\\Steam"\n'
+                    '  }\n  "1"\n  {\n    "path" "D:\\\\SteamLibrary"\n  }\n}\n'
+                )
             self.assertEqual(
-                installer_backend._parse_library_folders(f.name),
+                installer_backend._parse_library_folders(vdf_path),
                 [r"C:\Program Files (x86)\Steam", r"D:\SteamLibrary"],
             )
 
