@@ -2,7 +2,7 @@
 
 # Wizardry: Labyrinth of Lost Souls — Mod & Enhancement Toolkit
 
-Unlocks **60 / 120 / Uncapped FPS** with an in-game Settings toggle, adds native **widescreen resolution support up to 8K** (`1280×800` for Steam Deck up through `7680×4320` / `7680×4800`, across 16:9 and 16:10) with aspect-fill 2D artwork scaling, **live Borderless toggling**, a **Japanese / Western Confirm button swap**, **30 Hz menu repeat speed**, and **battle/event voice normalization** via `LoLS_mod.dll`.
+Unlocks **60 / 120 / Uncapped FPS** with an in-game Settings toggle, adds native **widescreen resolution support up to 8K** (`1280×800` for Steam Deck up through `7680×4320` / `7680×4800`, across 16:9 and 16:10) with aspect-fill 2D artwork scaling and **native-DPI FreeType vector text**, an **in-game dungeon Graphics tab**, **live Borderless toggling**, a **Japanese / Western Confirm button swap**, **30 Hz menu repeat speed**, and **battle/event voice normalization** via `LoLS_mod.dll`.
 
 All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully functional and undistorted.
 
@@ -16,7 +16,8 @@ All original resolutions (Fullscreen, 720p, 768p, 900p, 1080p) remain fully func
 
 - **In-Game FPS Setting (`60 FPS` / `30 FPS` / `120 FPS` / `Uncapped`)** — Adds a persistent **FPS** row in the in-game Settings menu alongside a real-time 30 Hz `QueryPerformanceCounter` input repeat timer so menu navigation stays at normal speed at any framerate.
 - **Widescreen Up to 8K (16:9 & 16:10) & Viewport Alignment** — Adds `1280×800`, `1920×1200`, `2560×1440`, `2560×1600`, `3840×2160` (4K), `3840×2400`, `5120×2880` (5K), `5120×3200`, `7680×4320` (8K), and `7680×4800` to the resolution menu, auto-selects the device's native (or closest supported) resolution on first launch, keeps 3D viewports full-frame at `y=0`, and dynamically switches camera aspect between 16:9 and 16:10.
-- **Aspect-Fill 2D Artwork & Bicubic Scaling** — Smoothly scales 2D backgrounds, NPC bustups, and loading screens to fill 16:10 displays without stretching.
+- **Aspect-Fill 2D Artwork, Bicubic Scaling & Vector Text** — Smoothly scales 2D backgrounds, NPC bustups, and loading screens to fill 16:10 displays without stretching, and rasterizes TrueType glyphs natively via FreeType into a `2048×2048` OpenGL atlas at the active resolution scale for crisp text at 1440p, 4K, and 8K.
+- **In-Game Dungeon Graphics Tab** — Adds a localized **General / Graphics** (`一般` / `グラフィック`) tab bar to the in-game dungeon/camp settings menu (switchable via mouse click or **L / R** buttons) with live **Resolution**, **Borderless**, **V-sync**, and **FPS** controls.
 - **Confirm Button Swap & Menu Alignment** — Adds a **Confirm Button** option (`Western` / `Japanese`) in Settings that updates both Sony/Xbox gamepad mappings and keeps shifted menu labels, hitboxes, and cursor arrows aligned.
 - **Live Borderless Toggle & Config Persistence** — Switching Borderless takes effect immediately on the game window (and reverts cleanly on Cancel), while mod settings (`FPS` and `Confirm Button`) persist in `LoLS_mod.cfg` in the game save directory.
 - **Battle & Event Voice Normalization** — Dynamically balances both quiet and overly hot combat shouts and dialogue lines via Vorbis channel RMS metering with peak headroom protection, plus a master 32-bit float soft-limiter to prevent audio mixer wrap-around clipping.
