@@ -1,16 +1,10 @@
 #include "game_addrs.hpp"
 #include "hook.hpp"
+#include "subsystems.hpp"
 
 #include <windows.h>
 
 namespace subsystems {
-
-enum class FpsMode : uint32_t {
-    Fps60    = 0,
-    Fps30    = 1,
-    Fps120   = 2,
-    Uncapped = 3,
-};
 
 enum class ConfirmStyle : uint32_t {
     Western  = 0,  // A / Cross = Confirm, B / Circle = Cancel
@@ -24,8 +18,16 @@ static const char* const kFpsLabelsJp[4] = {"60 FPS", "30 FPS", "120 FPS", u8"�
 static const char* const kConfirmLabelsEn[2] = {"Western", "Japanese"};
 static const char* const kConfirmLabelsJp[2] = {u8"欧米式", u8"日本式"};
 
-static bool is_japanese_lang() {
+bool is_japanese_lang() {
     return game::g_langPtr && (*game::g_langPtr == 0);
+}
+
+FpsMode get_fps_mode() {
+    return g_fpsMode;
+}
+
+const char* get_fps_label(FpsMode mode, bool jp) {
+    return (jp ? kFpsLabelsJp : kFpsLabelsEn)[static_cast<uint32_t>(mode) & 3u];
 }
 
 // Real-time 30 Hz input repeat state
@@ -168,6 +170,8 @@ void build_mod_cfg_path(char* out, size_t cap) {
     out[pos] = '\0';
 }
 
+}  // namespace
+
 void save_mod_config() {
     char path[320];
     build_mod_cfg_path(path, sizeof(path));
@@ -184,6 +188,8 @@ void save_mod_config() {
     WriteFile(h, &cfg, sizeof(cfg), &written, nullptr);
     CloseHandle(h);
 }
+
+namespace {
 
 bool load_mod_config() {
     char path[320];

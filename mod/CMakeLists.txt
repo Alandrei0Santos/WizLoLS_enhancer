@@ -7,9 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(LoLS_mod SHARED
     src/dllmain.cpp
     src/subsystems/audio.cpp
+    src/subsystems/dungeon_settings.cpp
     src/subsystems/framerate.cpp
-    src/subsystems/resolution.cpp
     src/subsystems/renderer.cpp
+    src/subsystems/resolution.cpp
 )
 
 target_include_directories(LoLS_mod PRIVATE

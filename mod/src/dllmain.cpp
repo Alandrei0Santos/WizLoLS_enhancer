@@ -1,14 +1,8 @@
 #include "game_addrs.hpp"
 #include "hook.hpp"
+#include "subsystems.hpp"
 
 #include <windows.h>
-
-namespace subsystems {
-void init_audio();
-void init_framerate();
-void init_resolution();
-void init_renderer();
-}  // namespace subsystems
 
 extern "C" __declspec(dllexport) void mod_init() {}
 
@@ -24,6 +18,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
         subsystems::init_framerate();
         subsystems::init_renderer();
         subsystems::init_audio();
+        subsystems::init_dungeon_settings();
     }
     return TRUE;
 }

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
+#include <vector>
 
 namespace subsystems {
 
@@ -19,9 +21,15 @@ using DrawSpriteRectFn = void(__cdecl*)(
     uint32_t z);
 
 using DrawLoadingBgFn = void(__cdecl*)(void* tex_pair);
-using GlColorPtrFn    = void(WINAPI*)(int32_t size, uint32_t type, int32_t stride, const void* ptr);
-using GlDrawArraysFn  = void(WINAPI*)(uint32_t mode, int32_t first, int32_t count);
-using WglGetProcFn    = void*(WINAPI*)(const char* name);
+using GlColorPtrFn       = void(WINAPI*)(int32_t size, uint32_t type, int32_t stride, const void* ptr);
+using GlDrawArraysFn     = void(WINAPI*)(uint32_t mode, int32_t first, int32_t count);
+using GlGenTexturesFn    = void(WINAPI*)(int32_t n, uint32_t* textures);
+using GlBindTextureFn    = void(WINAPI*)(uint32_t target, uint32_t texture);
+using GlTexImage2DFn     = void(WINAPI*)(uint32_t target, int32_t level, int32_t internalformat, int32_t width, int32_t height, int32_t border, uint32_t format, uint32_t type, const void* pixels);
+using GlTexSubImage2DFn  = void(WINAPI*)(uint32_t target, int32_t level, int32_t xoffset, int32_t yoffset, int32_t width, int32_t height, uint32_t format, uint32_t type, const void* pixels);
+using GlTexParameteriFn  = void(WINAPI*)(uint32_t target, uint32_t pname, int32_t param);
+using GlTexCoordPtrFn    = void(WINAPI*)(int32_t size, uint32_t type, int32_t stride, const void* ptr);
+using WglGetProcFn       = void*(WINAPI*)(const char* name);
 
 using GlCreateShaderFn   = uint32_t(WINAPI*)(uint32_t type);
 using GlShaderSourceFn   = void(WINAPI*)(uint32_t shader, int32_t count, const char** str, const int32_t* len);
@@ -350,7 +358,242 @@ __attribute__((naked)) static void stub_draw_1293_quad() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// Native-DPI FreeType Vector Text Atlas (0x291 glyph quads)
+// ---------------------------------------------------------------------------
+
+struct VecGlyphEntry {
+    bool  valid = false;
+    float u0 = 0.0f, v0 = 0.0f, u1 = 0.0f, v1 = 0.0f;
+};
+
+struct VecFontAtlasGL {
+    bool initialized = false;
+    bool ready       = false;
+    uint32_t tex_id  = 0;
+    int32_t  size    = 2048;
+    int32_t  pen_x   = 2;
+    int32_t  pen_y   = 2;
+    int32_t  row_h   = 0;
+    GlGenTexturesFn   genTextures   = nullptr;
+    GlBindTextureFn   bindTexture   = nullptr;
+    GlTexImage2DFn    texImage2D    = nullptr;
+    GlTexSubImage2DFn texSubImage2D = nullptr;
+    GlTexParameteriFn texParameteri = nullptr;
+    GlTexCoordPtrFn   texCoordPtr   = nullptr;
+    std::unordered_map<uint32_t, VecGlyphEntry> glyphs;
+};
+
+static VecFontAtlasGL g_vecAtlas{};
+static std::unordered_map<const uint8_t*, uint32_t> g_cmdGlyphTags;
+
+void init_vec_atlas_once() {
+    if (g_vecAtlas.initialized) return;
+    g_vecAtlas.initialized = true;
+
+    HMODULE gl = GetModuleHandleA("opengl32.dll");
+    if (!gl) return;
+
+    g_vecAtlas.genTextures   = reinterpret_cast<GlGenTexturesFn>(GetProcAddress(gl, "glGenTextures"));
+    g_vecAtlas.bindTexture   = reinterpret_cast<GlBindTextureFn>(GetProcAddress(gl, "glBindTexture"));
+    g_vecAtlas.texImage2D    = reinterpret_cast<GlTexImage2DFn>(GetProcAddress(gl, "glTexImage2D"));
+    g_vecAtlas.texSubImage2D = reinterpret_cast<GlTexSubImage2DFn>(GetProcAddress(gl, "glTexSubImage2D"));
+    g_vecAtlas.texParameteri = reinterpret_cast<GlTexParameteriFn>(GetProcAddress(gl, "glTexParameteri"));
+    g_vecAtlas.texCoordPtr   = reinterpret_cast<GlTexCoordPtrFn>(GetProcAddress(gl, "glTexCoordPointer"));
+
+    if (!g_vecAtlas.genTextures || !g_vecAtlas.bindTexture || !g_vecAtlas.texImage2D ||
+        !g_vecAtlas.texSubImage2D || !g_vecAtlas.texParameteri || !g_vecAtlas.texCoordPtr) {
+        return;
+    }
+
+    g_vecAtlas.genTextures(1, &g_vecAtlas.tex_id);
+    if (!g_vecAtlas.tex_id) return;
+
+    g_vecAtlas.bindTexture(0x0DE1, g_vecAtlas.tex_id);
+    g_vecAtlas.texParameteri(0x0DE1, 0x2801, 0x2601);  // GL_TEXTURE_MIN_FILTER = GL_LINEAR
+    g_vecAtlas.texParameteri(0x0DE1, 0x2800, 0x2601);  // GL_TEXTURE_MAG_FILTER = GL_LINEAR
+    g_vecAtlas.texParameteri(0x0DE1, 0x2802, 0x812F);  // GL_TEXTURE_WRAP_S = GL_CLAMP_TO_EDGE
+    g_vecAtlas.texParameteri(0x0DE1, 0x2803, 0x812F);  // GL_TEXTURE_WRAP_T = GL_CLAMP_TO_EDGE
+
+    std::vector<uint8_t> blank(static_cast<size_t>(g_vecAtlas.size) * g_vecAtlas.size * 4u, 0);
+    g_vecAtlas.texImage2D(0x0DE1, 0, 0x8058 /* GL_RGBA8 */, g_vecAtlas.size, g_vecAtlas.size,
+                          0, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, blank.data());
+    g_vecAtlas.ready = true;
+}
+
+VecGlyphEntry rasterize_vec_glyph(uint16_t ch, int32_t target_px) {
+    VecGlyphEntry entry{};
+    if (!g_vecAtlas.ready || ch == 0 || target_px <= 0) return entry;
+
+    auto* ft_face = *reinterpret_cast<uint8_t**>(0x05C8A4BC);
+    if (!ft_face) return entry;
+
+    auto& ft_size_f = *reinterpret_cast<volatile float*>(0x05C94774);
+    const float saved_size = ft_size_f;
+
+    using SetFontSizeFn = void(__cdecl*)();
+    auto set_font_size = reinterpret_cast<SetFontSizeFn>(0x00593010);
+
+    ft_size_f = static_cast<float>(target_px);
+    set_font_size();
+
+    uint32_t scratch[16]{};
+    int32_t load_err = 0;
+    asm volatile(
+        "push %2\n\t"
+        "mov %3, %%ecx\n\t"
+        "call *%%ecx\n\t"
+        "add $4, %%esp\n\t"
+        : "=a"(load_err)
+        : "S"(scratch), "r"(static_cast<uint32_t>(ch)), "i"(0x005925A0)
+        : "ecx", "edx", "memory"
+    );
+
+    uint8_t* slot = *reinterpret_cast<uint8_t**>(ft_face + 0x54);
+    if (load_err == 0 && slot) {
+        auto* face_obj = *reinterpret_cast<uint8_t**>(slot + 0x04);
+        auto* driver   = face_obj ? *reinterpret_cast<uint8_t**>(face_obj + 0x60) : nullptr;
+        void* lib      = driver ? *reinterpret_cast<void**>(driver + 0x04) : nullptr;
+        if (lib) {
+            using RenderGlyphFn = int32_t(__cdecl*)(void*, void*, int32_t);
+            reinterpret_cast<RenderGlyphFn>(0x00462130)(lib, slot, 0);
+        }
+
+        const uint32_t rows  = *reinterpret_cast<const uint32_t*>(slot + 0x4C);
+        const uint32_t width = *reinterpret_cast<const uint32_t*>(slot + 0x50);
+        const int32_t  pitch = *reinterpret_cast<const int32_t*>(slot + 0x54);
+        const auto*    buf   = *reinterpret_cast<const uint8_t* const*>(slot + 0x58);
+
+        if (width > 0 && rows > 0 && buf && width < 512 && rows < 512) {
+            const int32_t w = static_cast<int32_t>(width);
+            const int32_t h = static_cast<int32_t>(rows);
+            if (g_vecAtlas.pen_x + w + 2 > g_vecAtlas.size) {
+                g_vecAtlas.pen_x = 2;
+                g_vecAtlas.pen_y += g_vecAtlas.row_h + 2;
+                g_vecAtlas.row_h = 0;
+            }
+            if (g_vecAtlas.pen_y + h + 2 > g_vecAtlas.size) {
+                g_vecAtlas.glyphs.clear();
+                g_vecAtlas.pen_x = 2;
+                g_vecAtlas.pen_y = 2;
+                g_vecAtlas.row_h = 0;
+            }
+
+            std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4u, 255);
+            for (int32_t y = 0; y < h; ++y) {
+                const uint8_t* src_row = (pitch >= 0)
+                    ? (buf + y * pitch)
+                    : (buf + (h - 1 - y) * (-pitch));
+                for (int32_t x = 0; x < w; ++x) {
+                    rgba[(static_cast<size_t>(y) * w + x) * 4u + 3u] = src_row[x];
+                }
+            }
+
+            g_vecAtlas.bindTexture(0x0DE1, g_vecAtlas.tex_id);
+            g_vecAtlas.texSubImage2D(0x0DE1, 0, g_vecAtlas.pen_x, g_vecAtlas.pen_y, w, h,
+                                     0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, rgba.data());
+
+            const float inv = 1.0f / static_cast<float>(g_vecAtlas.size);
+            entry.valid = true;
+            entry.u0 = static_cast<float>(g_vecAtlas.pen_x) * inv;
+            entry.v0 = static_cast<float>(g_vecAtlas.pen_y) * inv;
+            entry.u1 = static_cast<float>(g_vecAtlas.pen_x + w) * inv;
+            entry.v1 = static_cast<float>(g_vecAtlas.pen_y + h) * inv;
+
+            g_vecAtlas.pen_x += w + 2;
+            if (h > g_vecAtlas.row_h) g_vecAtlas.row_h = h;
+        }
+    }
+
+    ft_size_f = saved_size;
+    set_font_size();
+    return entry;
+}
+
+extern "C" void __stdcall tag_glyph_cmd_cpp(uint32_t ch) {
+    auto* write_ptr = *reinterpret_cast<uint8_t**>(game::addr::CMD_WRITE_PTR);
+    if (!write_ptr) return;
+    auto* cmd = write_ptr - 0x28;
+    if (*reinterpret_cast<const uint32_t*>(cmd + 0x04) == 0x291) {
+        const uint32_t base_size = *reinterpret_cast<const uint32_t*>(0x00898994);
+        g_cmdGlyphTags[cmd] = ((base_size & 0xFFFFu) << 16) | (ch & 0xFFFFu);
+    }
+}
+
+__attribute__((naked)) static void stub_emit_glyph_cmd() {
+    asm volatile(
+        "movzwl %ax, %edx\n\t"
+        "push %edx\n\t"                  // save utf16_char across call
+        "push 0x14(%esp)\n\t"            // arg4
+        "push 0x14(%esp)\n\t"            // arg3
+        "push 0x14(%esp)\n\t"            // arg2
+        "push 0x14(%esp)\n\t"            // arg1
+        "call *_g_origEmitGlyphCmd\n\t"  // __stdcall pops 16 bytes
+        "pop %edx\n\t"                   // restore utf16_char
+        "push %eax\n\t"                  // preserve return value (advance)
+        "push %edx\n\t"
+        "call _tag_glyph_cmd_cpp@4\n\t"
+        "pop %eax\n\t"
+        "ret $16\n\t"
+    );
+}
+
+extern "C" void __stdcall draw_291_quad_cpp(const uint8_t* cmd) {
+    auto gl_draw_arrays = *reinterpret_cast<GlDrawArraysFn*>(game::addr::IAT_GL_DRAW_ARRAYS);
+    const float scale = game::g_viewScale;
+
+    if (cmd && scale > 1.05f && *reinterpret_cast<const uint32_t*>(cmd + 0x04) == 0x291) {
+        auto tag_it = g_cmdGlyphTags.find(cmd);
+        const uint32_t tag = (tag_it != g_cmdGlyphTags.end()) ? tag_it->second : 0u;
+        if (tag != 0u) {
+            const uint16_t ch = static_cast<uint16_t>(tag & 0xFFFFu);
+            const uint32_t base_px = tag >> 16;
+            if (ch > 0x20u && base_px > 0u) {
+                int32_t target_px = static_cast<int32_t>(static_cast<float>(base_px) * scale + 0.5f);
+                if (target_px < 12) target_px = 12;
+                if (target_px > 256) target_px = 256;
+
+                init_vec_atlas_once();
+                if (g_vecAtlas.ready) {
+                    const uint32_t key = (static_cast<uint32_t>(target_px) << 16) | ch;
+                    auto it = g_vecAtlas.glyphs.find(key);
+                    if (it == g_vecAtlas.glyphs.end()) {
+                        it = g_vecAtlas.glyphs.emplace(key, rasterize_vec_glyph(ch, target_px)).first;
+                    }
+                    if (it->second.valid) {
+                        static float uv_quad[8];
+                        uv_quad[0] = it->second.u0; uv_quad[1] = it->second.v0;  // TL
+                        uv_quad[2] = it->second.u0; uv_quad[3] = it->second.v1;  // BL
+                        uv_quad[4] = it->second.u1; uv_quad[5] = it->second.v1;  // BR
+                        uv_quad[6] = it->second.u1; uv_quad[7] = it->second.v0;  // TR
+
+                        g_vecAtlas.bindTexture(0x0DE1, g_vecAtlas.tex_id);
+                        g_vecAtlas.texCoordPtr(2, 0x1406 /* GL_FLOAT */, 0, uv_quad);
+                        gl_draw_arrays(7, 0, 4);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    gl_draw_arrays(7, 0, 4);
+}
+
+__attribute__((naked)) static void stub_draw_291_quad() {
+    asm volatile(
+        "pop %eax\n\t"                   // save return address (0x0055FCEC)
+        "add $12, %esp\n\t"              // discard 3 glDrawArrays args (7, 0, 4)
+        "push %eax\n\t"                  // restore return address
+        "push %esi\n\t"                  // pass cmd
+        "call _draw_291_quad_cpp@4\n\t"
+        "ret\n\t"
+    );
+}
+
 }  // namespace
+
+extern "C" void* g_origEmitGlyphCmd = nullptr;
 
 void init_renderer() {
     // 0x55F580 prologue (7 bytes): 55 8b ec 83 7d 18 00
@@ -370,6 +613,13 @@ void init_renderer() {
 
     // 0x560581 tail jump (5 bytes): e9 35 fc ff ff (cmd 0x1293 quad submission)
     hook::detour_jmp(game::addr::CMD_1293_DRAW_JMP, reinterpret_cast<const void*>(&stub_draw_1293_quad));
+
+    // Native-DPI FreeType vector text (0x4E5A50 emit + 0x55FCE6 glDrawArrays)
+    g_origEmitGlyphCmd = create_trampoline(0x004E5A50, 5);
+    if (g_origEmitGlyphCmd) {
+        hook::detour_jmp(0x004E5A50, reinterpret_cast<const void*>(&stub_emit_glyph_cmd));
+        hook::detour_call(0x0055FCE6, reinterpret_cast<const void*>(&stub_draw_291_quad), 1);
+    }
 }
 
 }  // namespace subsystems

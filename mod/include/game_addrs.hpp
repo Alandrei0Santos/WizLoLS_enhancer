@@ -85,8 +85,23 @@ namespace addr {
     constexpr uintptr_t REPEAT_TICK_HOOK    = 0x00567A74;
     constexpr uintptr_t REPEAT_CHECK_HOOK   = 0x00567A99;
     constexpr uintptr_t P1_INPUT_STRUCT     = 0x05C8861C;
+    constexpr uintptr_t P1_INPUT_FAST       = 0x05C88620;
+    constexpr uintptr_t P1_INPUT_EDGE       = 0x05C88624;
+    constexpr uintptr_t P1_INPUT_REPEAT     = 0x05C88628;
     constexpr uintptr_t PAD_BTN_TABLE       = 0x00608570;
     constexpr uintptr_t SAVE_DIR            = 0x05C8A3B8;
+
+    constexpr uintptr_t DUNGEON_SETTINGS_UPDATE_CALL = 0x0058FA60;
+    constexpr uintptr_t DUNGEON_SETTINGS_ORIG_UPDATE = 0x0056EDA0;
+    constexpr uintptr_t DUNGEON_SETTINGS_DRAW_HOOK   = 0x0056F48B;
+    constexpr uintptr_t DUNGEON_TAB_LR_LIMIT         = 0x0056F1F7;
+    constexpr uintptr_t DUNGEON_ACTIVE_TAB           = 0x05D97CDC;
+    constexpr uintptr_t DUNGEON_SEL_ROW              = 0x05C9D410;
+    constexpr uintptr_t DRAW_PACKED_TEXT             = 0x0055DF50;
+    constexpr uintptr_t DRAW_RECT_BAR                = 0x004E2340;
+    constexpr uintptr_t POLL_MENU_WIDGETS            = 0x0059D0C0;
+    constexpr uintptr_t SAVE_SETTINGS_DAT            = 0x0059CAE0;
+    constexpr uintptr_t IAT_SDL_GL_SET_SWAP_INTERVAL = 0x005C33AC;
 
     constexpr uintptr_t SETTINGS_LOAD_VSYNC = 0x0059C9FB;
     constexpr uintptr_t SETTINGS_LOAD_END   = 0x0059CAC8;

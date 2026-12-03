@@ -14,8 +14,8 @@ MOD_FEATURES_I18N: Dict[str, List[Tuple[str, str]]] = {
             "1280×800 to 8K (7680×4800) with true 3D aspect",
         ),
         (
-            "Aspect-Fill 2D Artwork",
-            "Bicubic scaling for scenes, portraits & load screens",
+            "Aspect-Fill 2D & Vector Text",
+            "Bicubic 2D art scaling & native-DPI FreeType vector text",
         ),
         (
             "In-Game FPS Selector",
@@ -26,8 +26,8 @@ MOD_FEATURES_I18N: Dict[str, List[Tuple[str, str]]] = {
             "Japanese/Western confirm swap with aligned cursor",
         ),
         (
-            "Live Borderless & Config",
-            "Borderless applies immediately; mod settings auto-save",
+            "In-Game Graphics & Config",
+            "Graphics tab in dungeon menu, live borderless & auto-save",
         ),
         (
             "Balanced Voice Audio",
@@ -40,8 +40,8 @@ MOD_FEATURES_I18N: Dict[str, List[Tuple[str, str]]] = {
             "1280×800から8K (7680×4800) まで正しい3D比率で表示",
         ),
         (
-            "2Dアートの比率維持拡大",
-            "背景・立ち絵・ロード画面をバイキュービック補間で拡大",
+            "2Dアート＆ベクター文字",
+            "2D素材のバイキュービック拡大と高DPIベクター文字描画",
         ),
         (
             "ゲーム内FPS選択",
@@ -52,8 +52,8 @@ MOD_FEATURES_I18N: Dict[str, List[Tuple[str, str]]] = {
             "日本式/欧米式の決定ボタン切替と設定カーソル位置を修正",
         ),
         (
-            "即時ボーダレス＆設定保存",
-            "ボーダレス切替を即時反映しMod設定を自動保存",
+            "迷宮内グラフィック設定",
+            "ダンジョン設定にグラフィックタブ追加・即時ボーダレス＆保存",
         ),
         (
             "バトル＆会話ボイス音圧補正",

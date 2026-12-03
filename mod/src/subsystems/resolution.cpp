@@ -1,5 +1,6 @@
 #include "game_addrs.hpp"
 #include "hook.hpp"
+#include "subsystems.hpp"
 
 #include <windows.h>
 #include <cstdlib>
@@ -166,7 +167,7 @@ __attribute__((naked)) static void stub_kickstart_resolution() {
     );
 }
 
-static void apply_borderless_state(bool borderless) {
+static void apply_borderless_state_impl(bool borderless) {
     if (!game::g_sdlWindow) return;
 
     using SetWindowBorderedFn = void(__cdecl*)(void* window, int bordered);
@@ -184,6 +185,54 @@ static void apply_borderless_state(bool borderless) {
         // SDL_SetWindowBordered takes SDL_TRUE (1) for bordered, SDL_FALSE (0) for borderless
         s_set_window_bordered(game::g_sdlWindow, borderless ? 0 : 1);
     }
+}
+
+void apply_borderless_state(bool borderless) {
+    apply_borderless_state_impl(borderless);
+}
+
+const game::ResolutionEntry* get_resolutions() {
+    return g_resolutions;
+}
+
+size_t get_resolution_count() {
+    size_t count = 0;
+    while (g_resolutions[count].width != 0xFFFFFFFFu) {
+        ++count;
+    }
+    return count;
+}
+
+size_t get_current_resolution_index() {
+    if (game::g_fullscreen != 0) return 0;
+    for (size_t i = 1; g_resolutions[i].width != 0xFFFFFFFFu; ++i) {
+        if (g_resolutions[i].width == game::g_curWidth &&
+            g_resolutions[i].height == game::g_curHeight) {
+            return i;
+        }
+    }
+    return 1;
+}
+
+void apply_resolution_entry(size_t idx) {
+    const size_t count = get_resolution_count();
+    if (idx >= count) idx = 0;
+
+    const uint32_t fs_arg = (idx == 0) ? 1u : 0u;
+    const uint32_t w = g_resolutions[idx].width;
+    const uint32_t h = g_resolutions[idx].height;
+    const uint32_t apply_addr = game::addr::APPLY_RESOLUTION;
+
+    game::g_fullscreen = static_cast<uint8_t>(fs_arg);
+    asm volatile(
+        "push %0\n\t"
+        "push %1\n\t"
+        "call *%3\n\t"
+        "add $8, %%esp\n\t"
+        :
+        : "g"(w), "g"(fs_arg), "D"(h), "a"(apply_addr)
+        : "ecx", "edx", "memory"
+    );
 }
 
 extern "C" void __stdcall on_toggle_borderless_cpp() {
